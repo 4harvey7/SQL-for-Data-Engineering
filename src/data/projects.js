@@ -1,0 +1,120 @@
+// Resume projects. Levels match the skills PH data engineer job posts ask for most:
+// SQL, Python, ETL/ELT, data modeling, cloud (Azure first), Git, then Airflow/dbt/Spark.
+export const projects = [
+  {
+    level: 'Easy', fromVideo: true, parts: [5, 6],
+    title: 'Job Market Analysis with SQL (Project #1 from the video)',
+    why: 'Shows you can answer real business questions with SQL and explain the results. Almost every junior data job asks for strong SQL.',
+    skills: ['SQL', 'JOINs', 'Aggregations', 'DuckDB', 'Git & GitHub', 'README writing'],
+    steps: [
+      'Follow Parts 5 and 6 of this course and finish the 3 analyses: most in-demand skills, highest paying skills, most optimal skills.',
+      'Change it to make it yours: filter the job postings to the Philippines (or your target country) using the country column and compare with the global result.',
+      'Save every query in a .sql file with a comment explaining the question it answers.',
+      'Write a README with: the question, the query, a small results table, and 2-3 sentences of insight.',
+      'Push to GitHub and pin it on your profile.',
+    ],
+    resume: 'Analyzed millions of data job postings with SQL (DuckDB) to find the most in-demand and highest-paying skills for data engineers in the Philippines; published queries and insights on GitHub.',
+  },
+  {
+    level: 'Medium', fromVideo: true, parts: [12, 13, 14],
+    title: 'Job Postings Data Warehouse + Data Marts (Project #2 from the video)',
+    why: 'Data modeling and building a warehouse is the core of data engineering. Companies want people who can turn raw files into clean tables others can use.',
+    skills: ['Data modeling', 'Star schema', 'DDL/DML', 'CTEs', 'Window functions', 'MotherDuck', 'Git & GitHub'],
+    steps: [
+      'Follow Parts 12 to 14 and build the warehouse, flat table mart, skills mart and priority mart.',
+      'Draw the data model (fact and dimension tables) with a free tool like dbdiagram.io and add the picture to your README.',
+      'Make every build step a re-runnable .sql script, so anyone can rebuild the warehouse from zero.',
+      'Add 3-5 data quality checks (no NULL keys, no duplicate IDs, row counts match).',
+      'Write the README like a real project: architecture picture, how to run it, what each mart is for.',
+    ],
+    resume: 'Designed and built a star-schema data warehouse and 3 data marts from raw job-postings data using SQL, DuckDB and MotherDuck, with re-runnable build scripts and data quality checks.',
+  },
+  {
+    level: 'Easy', fromVideo: false,
+    title: 'CSV Cleaning Pipeline with Python + DuckDB',
+    why: 'Most PH job posts ask for SQL and Python together. This shows you can clean messy data with code, not by hand.',
+    skills: ['Python', 'pandas', 'DuckDB', 'Data cleaning', 'Git'],
+    steps: [
+      'Pick a free public dataset in CSV (for example from data.gov.ph or Kaggle).',
+      'Write a Python script that reads the CSV, fixes column names, removes duplicates, fixes dates and empty values.',
+      'Load the clean data into a DuckDB table with the right data types.',
+      'Write 3 SQL queries that answer simple questions about the data.',
+      'Add a README with "before vs after" examples of the cleaning.',
+    ],
+    resume: 'Built a Python pipeline that cleans and loads a public dataset into DuckDB, fixing duplicates, types and missing values, with SQL analysis on the clean table.',
+    learn: [['Python for Data Analytics – Luke Barousse', 'https://www.youtube.com/watch?v=wUSDVGivd-8']],
+  },
+  {
+    level: 'Medium', fromVideo: false,
+    title: 'Daily Weather ETL for Philippine Cities (scheduled, free)',
+    why: 'ETL pipelines that run by themselves are what data engineers build every day. Scheduling + a star schema makes this look like real work.',
+    skills: ['Python', 'REST API', 'ETL', 'Star schema', 'DuckDB', 'GitHub Actions (scheduling)'],
+    steps: [
+      'Get daily weather from the free Open-Meteo API (no key needed) for Cebu, Manila, Davao and 2 more cities.',
+      'Extract: Python requests the API. Transform: clean and convert units. Load: append into DuckDB.',
+      'Model it: a fact_weather table and dim_city + dim_date tables.',
+      'Schedule it with a GitHub Actions cron job that runs once a day and commits the updated database file.',
+      'Add a small summary query (hottest city this week, rainiest days) to the README.',
+    ],
+    resume: 'Built an automated daily ETL pipeline in Python that loads weather data for 5 Philippine cities into a DuckDB star schema, scheduled with GitHub Actions.',
+    learn: [['Data Engineer Bootcamp – Luke Barousse', 'https://www.youtube.com/watch?v=ol9_NnC9-cc']],
+  },
+  {
+    level: 'Medium', fromVideo: false,
+    title: 'Rebuild Project #2 with dbt (models, tests, docs)',
+    why: 'dbt shows up more and more in job posts. Rebuilding something you already know makes it easier and shows you can learn new tools.',
+    skills: ['dbt', 'SQL', 'Data testing', 'Documentation', 'DuckDB'],
+    steps: [
+      'Install dbt with the DuckDB adapter.',
+      'Turn each warehouse and mart script from Project #2 into a dbt model (staging → marts).',
+      'Add dbt tests: unique, not_null, relationships.',
+      'Generate dbt docs and add a screenshot of the lineage graph to your README.',
+    ],
+    resume: 'Rebuilt a SQL data warehouse as a dbt project with layered models, automated data tests and generated documentation.',
+    learn: [['dbt Full Course with 2 Projects – Luke Barousse', 'https://www.youtube.com/watch?v=1Bf049kXV2g']],
+  },
+  {
+    level: 'Hard', fromVideo: false,
+    title: 'Azure End-to-End Lakehouse (ADF → Data Lake → Databricks)',
+    why: 'Azure is the cloud most often asked for in Philippine data engineer posts (Data Factory, Synapse, Databricks). This is the project that matches those jobs best.',
+    skills: ['Azure Data Factory', 'Azure Data Lake', 'Databricks / PySpark', 'Medallion (bronze/silver/gold)', 'Power BI'],
+    steps: [
+      'Create a free Azure account and set a budget alert so you never pay by mistake.',
+      'Use Data Factory to copy raw data (CSV or API) into the Data Lake bronze folder.',
+      'Use Databricks (PySpark) to clean data into silver and build gold tables.',
+      'Connect Power BI (or Synapse) to the gold tables and build one simple dashboard.',
+      'Draw the architecture, explain each layer in the README, and delete the resources after to stop costs.',
+    ],
+    resume: 'Built an end-to-end Azure lakehouse: Data Factory ingestion into ADLS, PySpark transformations in Databricks (bronze/silver/gold), and a Power BI dashboard.',
+    learn: [
+      ['Getting Started in Azure Data Factory – Alex The Analyst', 'https://www.youtube.com/watch?v=sge9qTf8GdY'],
+      ['Azure End-To-End Data Engineering Project – Ansh Lamba', 'https://www.youtube.com/watch?v=0GTZ-12hYtU'],
+    ],
+  },
+  {
+    level: 'Hard', fromVideo: false,
+    title: 'Airflow + dbt + Postgres Pipeline in Docker',
+    why: 'Orchestration (Airflow), containers (Docker) and testing together is what mid-level roles expect. It proves you can run a full pipeline, not just one script.',
+    skills: ['Apache Airflow', 'Docker', 'PostgreSQL', 'dbt', 'Python', 'Data quality'],
+    steps: [
+      'Run Airflow and Postgres together with docker compose.',
+      'Write an Airflow DAG: extract from an API → load raw into Postgres → run dbt models → run dbt tests.',
+      'Make the DAG run daily and retry on failure.',
+      'Add alerts or a log message when a data test fails.',
+      'In the README: architecture picture, a screenshot of the DAG, and "how to run it in 3 commands".',
+    ],
+    resume: 'Orchestrated a daily ELT pipeline with Apache Airflow, loading API data into PostgreSQL and transforming it with dbt, fully containerized with Docker.',
+    learn: [
+      ['Docker Tutorial for Beginners – TechWorld with Nana', 'https://www.youtube.com/watch?v=3c-iBn73dDE'],
+      ['Airflow Tutorial For Beginners (2026) – Ansh Lamba', 'https://www.youtube.com/watch?v=IiczxlbQb8s'],
+    ],
+  },
+]
+
+export const showcaseTips = [
+  'Put every project on GitHub with a clear README: problem, architecture picture, how to run, results.',
+  'Pin your 3 best projects on your GitHub profile and link them in your resume.',
+  'Use the "resume line" format: action verb + tools + what it does + size of data or result.',
+  'Do 1 Easy, 1 Medium and 1 Hard project. That mix shows you can grow.',
+  'Be ready to explain every line in an interview. Only list what you built yourself.',
+]
