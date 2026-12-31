@@ -18,7 +18,11 @@ export function update(fn) {
 export const useProgress = () =>
   useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => state)
 
-export const setPos = (id, t) => update((s) => ({ pos: { ...s.pos, [id]: t }, last: id }))
+// Remembers the last open part of each course: 'last' for the SQL course (number ids), 'lastEtl' for the others ('warehouse-2').
+const lastPart = (s, id) =>
+  typeof id === 'number' ? { last: id } : { lastEtl: { ...s.lastEtl, [id.split('-')[0]]: id } }
+export const setLast = (id) => update((s) => lastPart(s, id))
+export const setPos = (id, t) => update((s) => ({ pos: { ...s.pos, [id]: t }, ...lastPart(s, id) }))
 export const setDone = (id, v) => update((s) => ({ done: { ...s.done, [id]: v } }))
 export const setAnswer = (id, qi, ai) =>
   update((s) => ({ quiz: { ...s.quiz, [id]: { ...s.quiz?.[id], [qi]: ai } } }))
@@ -28,7 +32,7 @@ export const toggle = (group, key) =>
 export const resetAll = () => { state = {}; update(() => ({})) }
 
 // Backup file: lets you move progress to another browser or keep it safe.
-const FIELDS = { done: 'object', pos: 'object', quiz: 'object', act: 'object', last: 'number' }
+const FIELDS = { done: 'object', pos: 'object', quiz: 'object', act: 'object', last: 'number', lastEtl: 'object' }
 
 export const exportProgress = () =>
   JSON.stringify({ app: 'sqlde', version: 1, savedAt: new Date().toISOString(), progress: state }, null, 1)

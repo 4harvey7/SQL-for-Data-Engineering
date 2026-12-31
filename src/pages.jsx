@@ -1,38 +1,108 @@
 import { useMemo, useState } from 'react'
 import { projects, showcaseTips } from './data/projects'
+import { etlCourses, extraVideos, partNo, partLabel } from './data/courses'
 import { useProgress, resetAll, exportProgress, importProgress, fmt } from './store'
 import { Bar, Code, Level } from './ui'
 
-export function Home({ course }) {
+// Where this course stands: finished parts and the part to continue with.
+function useCourse(course) {
   const prog = useProgress()
   const parts = course.parts
-  const doneCount = parts.filter((p) => prog.done?.[p.id]).length
-  const last = parts.find((p) => p.id === prog.last) || parts[0]
-  const lastPos = prog.pos?.[last.id]
+  const lastId = course.slug ? prog.lastEtl?.[course.slug] : prog.last
+  const last = parts.find((p) => p.id === lastId) || parts[0]
+  return { prog, parts, last, lastPos: prog.pos?.[last.id], doneCount: parts.filter((p) => prog.done?.[p.id]).length }
+}
+
+function Hero({ course, eyebrow, title, children, action }) {
+  const { parts, last, lastPos, doneCount } = useCourse(course)
+  const no = partNo(course, last)
+  return (
+    <section className="hero card">
+      <div>
+        <span className="eyebrow">{eyebrow}</span>
+        <h1>{title}</h1>
+        <p className="lead">{children}</p>
+        <div className="hero-actions">
+          <a className="btn" href={`#/part/${last.id}`}>
+            {doneCount || lastPos || no > 1 ? `Continue Part ${no}${lastPos ? ` at ${fmt(lastPos)}` : ''}` : 'Start Part 1'} →
+          </a>
+          {action}
+        </div>
+      </div>
+      <div className="hero-progress">
+        <b>{doneCount} / {parts.length}</b> parts finished
+        <Bar value={doneCount} max={parts.length} />
+      </div>
+    </section>
+  )
+}
+
+function PartsGrid({ course }) {
+  const { prog, parts } = useCourse(course)
+  return (
+    <section>
+      <h2>All parts</h2>
+      <div className="grid">
+        {parts.map((p) => {
+          const answers = prog.quiz?.[p.id] || {}
+          const score = p.quiz.filter((q, i) => answers[i] === q.answer).length
+          return (
+            <a className={`card part-card ${prog.done?.[p.id] ? 'is-done' : ''}`} href={`#/part/${p.id}`} key={p.id}>
+              <div className="part-card-top">
+                <span className="num">{partNo(course, p)}</span>
+                <span className="muted small">{Math.round((p.end - p.start) / 60)} min</span>
+                {prog.done?.[p.id] && <span className="tick" aria-label="finished">✓</span>}
+              </div>
+              <h3>{p.title}</h3>
+              <p className="muted small">{p.chapters.map((c) => c.title).join(' · ')}</p>
+              {Object.keys(answers).length > 0 && <p className="small">Quiz: {score}/{p.quiz.length}</p>}
+            </a>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+function CourseCard({ course, no }) {
+  const { parts, doneCount } = useCourse(course)
+  const done = doneCount === parts.length
+  return (
+    <a className={`card part-card ${done ? 'is-done' : ''}`} href={parts.length > 1 ? `#/etl/${course.slug}` : `#/part/${parts[0].id}`}>
+      <div className="part-card-top">
+        <span className="num">{no}</span>
+        <span className="muted small">{course.length} · {parts.length} {parts.length > 1 ? 'parts' : 'part'}</span>
+        {done && <span className="tick" aria-label="finished">✓</span>}
+      </div>
+      <h3>{course.video.title}</h3>
+      <p className="muted small">{course.video.channel}</p>
+      <p className="small">{course.about}</p>
+      <div className="card-progress small">
+        {doneCount} / {parts.length} finished
+        <Bar value={doneCount} max={parts.length} />
+      </div>
+    </a>
+  )
+}
+
+const CourseCards = () => (
+  <div className="grid">{etlCourses.map((c, i) => <CourseCard key={c.slug} course={c} no={i + 1} />)}</div>
+)
+
+export function Home({ course }) {
+  const parts = course.parts
   const hours = Math.round((parts.at(-1).end - parts[0].start) / 360) / 10
 
   return (
     <div className="home">
-      <section className="hero card">
-        <div>
-          <span className="eyebrow">Free course · {hours} hours · split into {parts.length} parts of about 1 hour</span>
-          <h1>Learn SQL for Data Engineering</h1>
-          <p className="lead">
-            Watch one part a day. After each part: read the notes, take the quiz and do the Easy, Medium and Hard activities.
-            Forgot something later? Use the search bar at the top.
-          </p>
-          <div className="hero-actions">
-            <a className="btn" href={`#/part/${last.id}`}>
-              {doneCount || lastPos ? `Continue Part ${last.id}${lastPos ? ` at ${fmt(lastPos)}` : ''}` : 'Start Part 1'} →
-            </a>
-            <a className="btn ghost" href="#/projects">See resume projects</a>
-          </div>
-        </div>
-        <div className="hero-progress">
-          <b>{doneCount} / {parts.length}</b> parts finished
-          <Bar value={doneCount} max={parts.length} />
-        </div>
-      </section>
+      <Hero
+        course={course} title="Learn SQL for Data Engineering"
+        eyebrow={`Free course · ${hours} hours · split into ${parts.length} parts of about 1 hour`}
+        action={<a className="btn ghost" href="#/projects">See resume projects</a>}
+      >
+        Watch one part a day. After each part: read the notes, take the quiz and do the Easy, Medium and Hard activities.
+        Forgot something later? Use the search bar at the top.
+      </Hero>
 
       <section>
         <h2>How to use this site</h2>
@@ -46,29 +116,59 @@ export function Home({ course }) {
         </ol>
       </section>
 
+      <PartsGrid course={course} />
+
       <section>
-        <h2>All parts</h2>
-        <div className="grid">
-          {parts.map((p) => {
-            const answers = prog.quiz?.[p.id] || {}
-            const score = p.quiz.filter((q, i) => answers[i] === q.answer).length
-            return (
-              <a className={`card part-card ${prog.done?.[p.id] ? 'is-done' : ''}`} href={`#/part/${p.id}`} key={p.id}>
-                <div className="part-card-top">
-                  <span className="num">{p.id}</span>
-                  <span className="muted small">{Math.round((p.end - p.start) / 60)} min</span>
-                  {prog.done?.[p.id] && <span className="tick" aria-label="finished">✓</span>}
-                </div>
-                <h3>{p.title}</h3>
-                <p className="muted small">{p.chapters.map((c) => c.title).join(' · ')}</p>
-                {Object.keys(answers).length > 0 && <p className="small">Quiz: {score}/{p.quiz.length}</p>}
-              </a>
-            )
-          })}
-        </div>
+        <h2>Next: learn ETL and ELT</h2>
+        <CourseCards />
       </section>
 
       <Backup />
+    </div>
+  )
+}
+
+export function EtlHome() {
+  return (
+    <div>
+      <h1>ETL and ELT videos</h1>
+      <p className="lead">Do these after the SQL course, in this order. Each one has notes, a dictionary, quizzes and activities.</p>
+      <CourseCards />
+      <section>
+        <h2>Extra videos</h2>
+        <p className="muted">Optional. These open on YouTube and have no notes or quizzes here.</p>
+        <div className="grid">
+          {extraVideos.map((v) => (
+            <a className="card part-card" key={v.id} href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener noreferrer">
+              <span className="muted small">{v.length}</span>
+              <h3>{v.title} ↗</h3>
+              <p className="muted small">{v.channel}</p>
+              <p className="small">{v.about}</p>
+            </a>
+          ))}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+export function CoursePage({ course }) {
+  return (
+    <div className="home">
+      <Hero
+        course={course} title={course.video.title}
+        eyebrow={`${course.video.channel} · ${course.length} · split into ${course.parts.length} parts`}
+        action={<a className="btn ghost" href="#/etl">All ETL videos</a>}
+      >
+        {course.about}
+      </Hero>
+      {course.note && <blockquote><b>Good to know:</b> {course.note}</blockquote>}
+      <PartsGrid course={course} />
+      {course.code && (
+        <p className="muted small">
+          Project code: <a href={course.code.url} target="_blank" rel="noopener noreferrer">{course.code.label}</a>. {course.code.credit}
+        </p>
+      )}
     </div>
   )
 }
@@ -110,23 +210,24 @@ function Backup() {
   )
 }
 
-export function Dictionary({ course }) {
+export function Dictionary({ courses }) {
   const all = useMemo(() => {
     const seen = new Map()
-    for (const p of course.parts) for (const t of p.terms) {
+    for (const c of courses) for (const p of c.parts) for (const t of p.terms) {
       const k = t.term.toLowerCase()
-      if (!seen.has(k)) seen.set(k, { ...t, parts: [p.id] })
-      else if (!seen.get(k).parts.includes(p.id)) seen.get(k).parts.push(p.id)
+      const link = { id: p.id, label: partLabel(c, p) }
+      if (!seen.has(k)) seen.set(k, { ...t, parts: [link] })
+      else if (!seen.get(k).parts.some((x) => x.id === p.id)) seen.get(k).parts.push(link)
     }
     return [...seen.values()].sort((a, b) => a.term.localeCompare(b.term))
-  }, [course])
+  }, [courses])
   const letter = (t) => (/[a-z]/i.test(t.term[0]) ? t.term[0].toUpperCase() : '#')
   const letters = [...new Set(all.map(letter))]
 
   return (
     <div>
       <h1>Dictionary</h1>
-      <p className="lead">Every keyword, function and idea from the course, A to Z. {all.length} terms.</p>
+      <p className="lead">Every keyword, function and idea from the courses, A to Z. {all.length} terms.</p>
       <nav className="letters">{letters.map((l) => <a key={l} href={`#/dictionary`} onClick={(e) => { e.preventDefault(); document.getElementById(`l-${l}`)?.scrollIntoView({ behavior: 'smooth' }) }}>{l}</a>)}</nav>
       {letters.map((l) => (
         <section key={l} id={`l-${l}`}>
@@ -134,7 +235,7 @@ export function Dictionary({ course }) {
           <dl className="terms">
             {all.filter((t) => letter(t) === l).map((t) => (
               <div className="card term" key={t.term}>
-                <dt>{t.term} <span className="part-links">{t.parts.map((id) => <a key={id} href={`#/part/${id}`}>Part {id}</a>)}</span></dt>
+                <dt>{t.term} <span className="part-links">{t.parts.map(({ id, label }) => <a key={id} href={`#/part/${id}`}>{label}</a>)}</span></dt>
                 <dd>{t.meaning}</dd>
                 {t.example && <dd><Code>{t.example}</Code></dd>}
               </div>
@@ -191,19 +292,20 @@ export function Projects() {
   )
 }
 
-export function Search({ course, q, onPick }) {
+export function Search({ courses, q, onPick }) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean)
   const hit = (text) => words.every((w) => text.includes(w))
   const results = useMemo(() => {
     const terms = [], notes = []
-    for (const p of course.parts) {
+    for (const c of courses) for (const p of c.parts) {
+      const label = partLabel(c, p)
       for (const t of p.terms) {
         const text = `${t.term} ${t.meaning} ${t.example}`.toLowerCase()
-        if (hit(text)) terms.push({ p, t, rank: t.term.toLowerCase().includes(words.join(' ')) ? 0 : 1 })
+        if (hit(text)) terms.push({ p, label, t, rank: t.term.toLowerCase().includes(words.join(' ')) ? 0 : 1 })
       }
       for (const s of p.sections) {
         const head = s.title.toLowerCase()
-        if (hit(`${head} ${s.body.join(' ')} ${s.code}`.toLowerCase())) notes.push({ p, s, rank: hit(head) ? 0 : 1 })
+        if (hit(`${head} ${s.body.join(' ')} ${s.code}`.toLowerCase())) notes.push({ p, label, s, rank: hit(head) ? 0 : 1 })
       }
     }
     return { terms: terms.sort((a, b) => a.rank - b.rank).slice(0, 8), notes: notes.sort((a, b) => a.rank - b.rank).slice(0, 25) }
@@ -214,16 +316,16 @@ export function Search({ course, q, onPick }) {
     <div className="search-panel" role="region" aria-label="Search results">
       {none && <p className="muted">Nothing found for “{q}”. Try a shorter word, like “join” or “group”.</p>}
       {results.terms.length > 0 && <h4>Dictionary</h4>}
-      {results.terms.map(({ p, t }, i) => (
+      {results.terms.map(({ p, label, t }, i) => (
         <a key={`t${i}`} className="result" href={`#/part/${p.id}`} onClick={onPick}>
-          <b>{t.term}</b> <span className="muted small">Part {p.id}</span>
+          <b>{t.term}</b> <span className="muted small">{label}</span>
           <span className="snippet">{t.meaning}</span>
         </a>
       ))}
       {results.notes.length > 0 && <h4>Lecture notes</h4>}
-      {results.notes.map(({ p, s }, i) => (
+      {results.notes.map(({ p, label, s }, i) => (
         <a key={`n${i}`} className="result" href={`#/part/${p.id}/${s.time}`} onClick={onPick}>
-          <b>{s.title}</b> <span className="muted small">Part {p.id} · ▶ {fmt(s.time)}</span>
+          <b>{s.title}</b> <span className="muted small">{label} · ▶ {fmt(s.time)}</span>
           <span className="snippet">{s.body[0]}</span>
         </a>
       ))}

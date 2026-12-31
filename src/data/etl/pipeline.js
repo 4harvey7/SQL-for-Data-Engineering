@@ -1,0 +1,307 @@
+import { sec, chapter, note, term, ask, todo } from './make.js'
+
+export default {
+  slug: 'pipeline',
+  short: 'ELT pipeline',
+  length: '3 h 4 min',
+  about: 'Build an ELT pipeline with Docker, Python, Postgres, dbt, Airflow and Airbyte. You start with one script and add one tool at a time.',
+  note: 'The video is from 2023 and some tools changed. The notes tell you which versions to use. The teacher works for Airbyte, so the last part is also about his own product.',
+  code: { url: 'https://github.com/justinbchau/custom-elt-project', label: 'custom-elt-project on GitHub', credit: 'By Justin Chau. Each branch is one step of the course.' },
+  video: { id: 'PHsC_t0j1dU', title: 'Data Engineering Course for Beginners', channel: 'freeCodeCamp.org', url: 'https://www.youtube.com/watch?v=PHsC_t0j1dU' },
+  parts: [
+    {
+      id: 'pipeline-1',
+      start: 0,
+      end: sec('1:04:32'),
+      title: 'Docker and SQL basics',
+      summary: 'You will learn what a data engineer does, how to run apps in Docker containers, and how to use the most important SQL commands in Postgres.',
+      chapters: [chapter('0:00', 'Intro'), chapter('0:36', 'Why data engineering'), chapter('3:14', 'Docker'), chapter('30:38', 'SQL')],
+      setup: [
+        'Install Docker Desktop from docker.com and start it. On Windows it will ask you to turn on WSL 2. Say yes.',
+        'Check it in a terminal: docker run hello-world',
+        'Install VS Code from code.visualstudio.com.',
+        'The video follows the "Get started" guide in the Docker documentation. The guide changed a little since then, so the part numbers can be different.',
+      ],
+      sections: [
+        note('0:36', 'Why companies need data engineers', [
+          'Many big data projects fail because the data is not reliable. For a long time data scientists had to build the pipelines too, and that took their time.',
+          'A data engineer makes sure the data arrives, is correct, is safe and has the right format for the next team.',
+        ]),
+        note('3:14', 'What Docker solves', [
+          'You know the problem: "it works on my machine". Your coworker has another version of Python and your app breaks.',
+          'Docker puts your app and everything it needs into a container. It runs the same way on every computer and in the cloud.',
+        ]),
+        note('6:00', 'Dockerfile, image, container', [
+          'Dockerfile: a text file with the steps to build your app. It is the plan.',
+          'Image: the result of the build. You cannot change an image. If you change your code, you build a new image.',
+          'Container: a running copy of an image. You can run three containers from one image. If you stop one, the others keep running.',
+        ], 'Dockerfile --docker build--> image --docker run--> container'),
+        note('10:20', 'Your first Dockerfile', [
+          'FROM chooses the starting image. WORKDIR sets the folder. COPY copies your files. RUN executes a command during the build. CMD is the command that starts the app. EXPOSE names the port.',
+          'The order is important, because Docker runs the lines from top to bottom.',
+        ], 'FROM node:18-alpine\nWORKDIR /app\nCOPY . .\nRUN yarn install --production\nCMD ["node", "src/index.js"]\nEXPOSE 3000'),
+        note('11:30', 'Build and run', [
+          '-t gives the image a name. The dot at the end means: use the files in this folder.',
+          '-d runs the container in the background. -p connects a port of your computer to a port of the container. The left number is yours, the right number is the port in the container.',
+        ], 'docker build -t getting-started .\ndocker run -d -p 127.0.0.1:3000:3000 getting-started\ndocker ps              # running containers\ndocker rm -f <id>      # stop and remove'),
+        note('17:15', 'Volumes keep your data', [
+          'When you remove a container, its data is gone. A volume is a storage outside the container, so the data stays.',
+          'Always use a volume for a database that you want to keep.',
+        ], 'docker volume create todo-db\ndocker run -d -p 3000:3000 --mount type=volume,src=todo-db,target=/etc/todos getting-started'),
+        note('21:30', 'Networks connect containers', [
+          'Containers are alone by default. Put them in the same network and they can find each other by name.',
+          'In the video, the to-do app talks to a MySQL container this way.',
+        ]),
+        note('25:50', 'Docker Compose', [
+          'With Compose you write all containers in one file, compose.yaml. Then one command starts everything.',
+          'YAML uses spaces to show what belongs together. One wrong space gives an error.',
+        ], 'docker compose up -d     # start everything\ndocker compose down      # stop and remove\ndocker compose down -v   # also delete the volumes'),
+        note('31:00', 'Postgres in a container', [
+          'You do not need to install Postgres. Start a container and open psql, the command line of Postgres, inside it.',
+          'The video uses the newest image. A fixed version like postgres:15 is safer, because it does not change under you.',
+        ], 'docker run --name de_postgres -e POSTGRES_PASSWORD=secret -d postgres:15\ndocker exec -it de_postgres psql -U postgres\n\n-- inside psql:\n-- \\dt   list tables\n-- \\q    exit'),
+        note('33:30', 'CREATE, INSERT, SELECT, UPDATE', [
+          'SERIAL gives each new row the next number. PRIMARY KEY means the value is unique. CHECK stops wrong values.',
+          'Important: an UPDATE without WHERE changes every row in the table.',
+        ], "CREATE TABLE films (\n    film_id SERIAL PRIMARY KEY,\n    title VARCHAR(255) NOT NULL,\n    price DECIMAL(5,2),\n    rating VARCHAR(10),\n    user_rating DECIMAL(2,1) CHECK (user_rating BETWEEN 1 AND 5)\n);\n\nINSERT INTO films (title, price, rating, user_rating)\nVALUES ('Inception', 12.99, 'PG-13', 4.8);\n\nUPDATE films SET price = 9.99 WHERE title = 'Inception';"),
+        note('43:20', 'Aggregates and GROUP BY', [
+          'COUNT, SUM, AVG, MIN and MAX make one number from many rows. GROUP BY gives one number for each group.',
+        ], 'SELECT rating, AVG(user_rating) AS avg_rating\nFROM films\nGROUP BY rating;'),
+        note('49:20', 'Joins, UNION and subqueries', [
+          'INNER JOIN keeps only rows that match in both tables. LEFT JOIN keeps all rows of the left table and shows NULL when there is no match.',
+          'film_actors is a bridge table. It connects films and actors, because one film has many actors and one actor plays in many films.',
+          'UNION puts two results under each other and removes duplicates. UNION ALL keeps them. A subquery is a query inside another query.',
+        ], 'SELECT f.title, a.actor_name\nFROM films f\nLEFT JOIN film_actors fa ON f.film_id = fa.film_id\nLEFT JOIN actors a ON fa.actor_id = a.actor_id\nORDER BY f.film_id;'),
+      ],
+      terms: [
+        term('Docker', 'A tool that runs apps in containers.', 'docker run hello-world'),
+        term('Dockerfile', 'A text file with the steps to build an image.', 'FROM node:18-alpine'),
+        term('Image', 'A finished package of an app. It cannot be changed.', 'postgres:15'),
+        term('Container', 'A running copy of an image.', 'docker ps'),
+        term('Volume', 'Storage outside a container. Data stays when the container is removed.', 'todo-db'),
+        term('Port mapping', 'Connects a port of your computer to a port of a container.', '-p 5433:5432'),
+        term('Docker network', 'Lets containers talk to each other by name.', 'docker network create'),
+        term('Docker Compose', 'Starts many containers from one YAML file.', 'docker compose up'),
+        term('YAML', 'A text format for settings. Spaces are important.', 'compose.yaml'),
+        term('Docker Hub', 'A website with ready images.', 'hub.docker.com'),
+        term('psql', 'The command line tool of Postgres.', 'psql -U postgres'),
+        term('Bridge table', 'A table that connects two tables in a many-to-many relationship.', 'film_actors'),
+        term('LEFT JOIN', 'Keeps all rows from the left table, also without a match.', 'films without actors'),
+        term('UNION ALL', 'Puts two results together and keeps duplicates.', 'SELECT ... UNION ALL SELECT ...'),
+      ],
+      quiz: [
+        ask('What is a container?', ['A text file with steps', 'A running copy of an image', 'A backup of a database', 'A cloud server'], 1, 'The Dockerfile builds the image, and the container is the running image.'),
+        ask('You changed your code. What must you do?', ['Nothing', 'Restart your computer', 'Build a new image', 'Delete the volume'], 2, 'An image cannot change, so you build it again.'),
+        ask('In -p 5433:5432, which port do you use on your own computer?', ['5433', '5432', 'Both', 'None'], 0, 'The left number is your computer. The right number is inside the container.'),
+        ask('How do you keep database data when the container is removed?', ['Use a network', 'Use EXPOSE', 'Use a bigger image', 'Use a volume'], 3, 'A volume lives outside the container.'),
+        ask('What happens with UPDATE users SET email = ... without WHERE?', ['Nothing', 'Only the first row changes', 'Every row changes', 'You get an error'], 2, 'Always write the WHERE first when you update.'),
+        ask('A film has no actors. Which join still shows it?', ['INNER JOIN', 'LEFT JOIN from films', 'No join can', 'UNION'], 1, 'LEFT JOIN keeps all films and shows NULL for the actor.'),
+      ],
+      activities: [
+        todo('Easy', 'Start Postgres and make a table', '1) Start a postgres:15 container with the name practice. 2) Open psql in it. 3) Create a table books with an id and a title. 4) Insert two books and select them. 5) Leave psql and remove the container.', 'Use docker exec -it practice psql -U postgres.', "docker run --name practice -e POSTGRES_PASSWORD=secret -d postgres:15\ndocker exec -it practice psql -U postgres\n\nCREATE TABLE books (id SERIAL PRIMARY KEY, title VARCHAR(100));\nINSERT INTO books (title) VALUES ('Dune'), ('Emma');\nSELECT * FROM books;\n\\q\n\ndocker rm -f practice"),
+        todo('Medium', 'A database that remembers', 'Write a compose.yaml with one Postgres service. 1) Use postgres:15 and port 5433 on your computer. 2) Use a volume for /var/lib/postgresql/data. 3) Start it and create a table. 4) Run docker compose down and up again. 5) Check that the table still exists.', 'A volume must be in the service and also at the bottom of the file.', 'services:\n  db:\n    image: postgres:15\n    ports:\n      - "5433:5432"\n    environment:\n      POSTGRES_PASSWORD: secret\n    volumes:\n      - db_data:/var/lib/postgresql/data\n\nvolumes:\n  db_data:\n\n# docker compose up -d\n# docker compose exec db psql -U postgres -c "CREATE TABLE test (id INT);"\n# docker compose down\n# docker compose up -d\n# docker compose exec db psql -U postgres -c "\\dt"'),
+        todo('Hard', 'Best film for each rating', 'Use the tables films, actors and film_actors from the course (file source_db_init/init.sql in the project). Show for each rating (PG, R and so on) the film with the highest user_rating, and all its actors in one column. Films without actors must also appear.', 'ROW_NUMBER finds the best film for each rating. STRING_AGG puts the actors in one text.', "WITH ranked AS (\n    SELECT\n        film_id, title, rating, user_rating,\n        ROW_NUMBER() OVER (\n            PARTITION BY rating ORDER BY user_rating DESC, title\n        ) AS place\n    FROM films\n)\nSELECT\n    r.rating,\n    r.title,\n    r.user_rating,\n    STRING_AGG(a.actor_name, ', ') AS actors\nFROM ranked r\nLEFT JOIN film_actors fa ON r.film_id = fa.film_id\nLEFT JOIN actors a ON fa.actor_id = a.actor_id\nWHERE r.place = 1\nGROUP BY r.rating, r.title, r.user_rating\nORDER BY r.rating;"),
+      ],
+    },
+    {
+      id: 'pipeline-2',
+      start: sec('1:04:32'),
+      end: sec('2:04:11'),
+      title: 'Your first ELT script and dbt',
+      summary: 'You will start two Postgres databases, move all data from one to the other with a Python script, and then build new tables with dbt.',
+      chapters: [chapter('1:04:32', 'Build a data pipeline from scratch'), chapter('1:31:03', 'dbt')],
+      setup: [
+        'Download the project if you get stuck: git clone https://github.com/justinbchau/custom-elt-project',
+        'Use postgres:15 for both databases, not latest. The script image has the Postgres 15 tools, and pg_dump refuses to read a newer server.',
+        'Install dbt on your computer: python -m pip install dbt-postgres. If it does not support your newest Python version, use a virtual environment with an older one.',
+        'After you change the Python script, start with docker compose up --build. If not, Docker uses the old image.',
+      ],
+      sections: [
+        note('1:05:00', 'The plan', [
+          'The source database has fake data about films. The destination database is empty. A Python script copies everything from source to destination.',
+          'All three run in Docker containers.',
+        ], 'source_postgres --elt_script.py--> destination_postgres --dbt--> new tables'),
+        note('1:07:00', 'The compose file', [
+          'The source uses port 5433 and the destination 5434 on your computer. Inside the Docker network both use 5432.',
+          'The file init.sql goes into a special folder. Postgres runs it on the first start, so the source has data right away.',
+          'The destination has no volume on purpose. Each test starts empty, so you can see if the script really works.',
+        ], 'services:\n  source_postgres:\n    image: postgres:15\n    ports: ["5433:5432"]\n    networks: [elt_network]\n    environment:\n      POSTGRES_DB: source_db\n      POSTGRES_USER: postgres\n      POSTGRES_PASSWORD: secret\n    volumes:\n      - ./source_db_init/init.sql:/docker-entrypoint-initdb.d/init.sql\n\n  destination_postgres:\n    image: postgres:15\n    ports: ["5434:5432"]\n    networks: [elt_network]\n    environment:\n      POSTGRES_DB: destination_db\n      POSTGRES_USER: postgres\n      POSTGRES_PASSWORD: secret\n\nnetworks:\n  elt_network:\n    driver: bridge'),
+        note('1:12:20', 'A container for the script', [
+          'The script also runs in a container. Its Dockerfile installs the Postgres tools and copies the script.',
+          'depends_on sets the start order. It waits until the database container has started, but not until the database is ready. That is why the script checks it again.',
+        ], 'FROM python:3.8-slim\nRUN apt-get update && apt-get install -y postgresql-client-15\nCOPY elt_script.py .\nCMD ["python", "elt_script.py"]'),
+        note('1:17:00', 'Wait until the database is ready', [
+          'pg_isready asks Postgres if it accepts connections. If not, the script waits 5 seconds and tries again, up to 5 times.',
+          'Trying again is one of the most useful habits in data engineering.',
+        ], 'import subprocess\nimport time\n\ndef wait_for_postgres(host, max_retries=5, delay=5):\n    for attempt in range(max_retries):\n        result = subprocess.run(["pg_isready", "-h", host])\n        if result.returncode == 0:\n            return True\n        time.sleep(delay)\n    return False'),
+        note('1:20:20', 'Extract with pg_dump, load with psql', [
+          'pg_dump writes the full source database into one SQL file. That is extract. psql runs this file in the destination. That is load.',
+          'The host is the name of the service in the compose file, not localhost.',
+          'PGPASSWORD gives the password, so the tools do not ask for it.',
+        ], 'subprocess.run(\n    ["pg_dump", "-h", "source_postgres", "-U", "postgres",\n     "-d", "source_db", "-f", "data_dump.sql", "-w"],\n    env={"PGPASSWORD": "secret"}, check=True,\n)\nsubprocess.run(\n    ["psql", "-h", "destination_postgres", "-U", "postgres",\n     "-d", "destination_db", "-a", "-f", "data_dump.sql"],\n    env={"PGPASSWORD": "secret"}, check=True,\n)'),
+        note('1:25:00', 'Run it and find errors', [
+          'The video shows real mistakes: wrong names, small typos and an old image. Read the last lines of the log first. They show the file and the line.',
+          'If your fix does nothing, the image is old. Build it again.',
+          'At the end, open the destination database and look at the tables.',
+        ], 'docker compose down -v\ndocker compose up --build\n\n# in a second terminal\ndocker compose exec destination_postgres psql -U postgres -d destination_db -c "\\dt"'),
+        note('1:31:03', 'What is dbt?', [
+          'dbt does the T in ELT. The data is already in the destination, and dbt builds new tables from it with SQL.',
+          'You write only SELECT statements. dbt creates the tables and finds the correct order.',
+        ], 'dbt init custom_postgres'),
+        note('1:35:00', 'Connect dbt to the database', [
+          'dbt keeps the login data in a file profiles.yml in the folder .dbt in your home folder.',
+          'The host is host.docker.internal, because dbt will run in a container and must reach a port of your computer.',
+          'In dbt_project.yml the video changes the setting from view to table. Then dbt saves real tables.',
+          'Tip: the video uses the schema public, so the dbt table films replaces the raw table films. Use another schema, for example analytics, to keep your raw data safe.',
+        ], 'custom_postgres:\n  target: dev\n  outputs:\n    dev:\n      type: postgres\n      host: host.docker.internal\n      port: 5434\n      user: postgres\n      pass: secret\n      dbname: destination_db\n      schema: analytics\n      threads: 1'),
+        note('1:38:20', 'Sources, models, ref and tests', [
+          'sources.yml says which raw tables exist. source() reads a raw table and ref() reads another model.',
+          'Because of ref(), dbt knows what to build first.',
+          'schema.yml describes the columns and has tests like unique and not_null. The command dbt test runs them.',
+        ], "-- models/example/films.sql\nSELECT * FROM {{ source('destination_db', 'films') }}\n\n-- another model can now use it:\n-- SELECT * FROM {{ ref('films') }}"),
+        note('1:42:10', 'A custom model with two CTEs', [
+          'A CTE is a named query at the top of your SQL. It makes long queries easy to read.',
+          'The first CTE gives each film a category from its user rating. The second CTE puts all actors of a film into one text. The last SELECT joins them.',
+        ], "WITH films_with_ratings AS (\n    SELECT\n        film_id, title, user_rating,\n        CASE\n            WHEN user_rating >= 4.5 THEN 'Excellent'\n            WHEN user_rating >= 4.0 THEN 'Good'\n            WHEN user_rating >= 3.0 THEN 'Average'\n            ELSE 'Poor'\n        END AS rating_category\n    FROM {{ ref('films') }}\n),\nfilms_with_actors AS (\n    SELECT f.film_id, STRING_AGG(a.actor_name, ', ') AS actors\n    FROM {{ ref('films') }} f\n    LEFT JOIN {{ ref('film_actors') }} fa ON f.film_id = fa.film_id\n    LEFT JOIN {{ ref('actors') }} a ON fa.actor_id = a.actor_id\n    GROUP BY f.film_id\n)\nSELECT r.*, a.actors\nFROM films_with_ratings r\nLEFT JOIN films_with_actors a ON r.film_id = a.film_id"),
+        note('1:48:00', 'Run dbt in Docker', [
+          'dbt gets its own service in the compose file. It must start after the script has finished.',
+          'The simple depends_on in the video only waits for the start. If you see "relation does not exist", dbt was too early. Use the condition below.',
+        ], '  dbt:\n    image: ghcr.io/dbt-labs/dbt-postgres:1.4.7\n    command: ["run", "--profiles-dir", "/root", "--project-dir", "/dbt"]\n    networks: [elt_network]\n    volumes:\n      - ./custom_postgres:/dbt\n      - ~/.dbt:/root\n    depends_on:\n      elt_script:\n        condition: service_completed_successfully'),
+        note('1:56:10', 'Macros and Jinja', [
+          'Jinja is the code between curly brackets in dbt files. With set you can make a variable.',
+          'A macro is a piece of SQL that you can use again in many models. Write it once and call it like a function.',
+        ], "{% macro classify_ratings(column_name) %}\n    CASE\n        WHEN {{ column_name }} >= 4.5 THEN 'Excellent'\n        WHEN {{ column_name }} >= 4.0 THEN 'Good'\n        ELSE 'Other'\n    END\n{% endmacro %}\n\n-- in a model:\nSELECT title, {{ classify_ratings('user_rating') }} AS rating_category\nFROM {{ ref('films') }}"),
+      ],
+      terms: [
+        term('Data pipeline', 'Steps that move data from one place to another.', 'source -> script -> destination'),
+        term('pg_dump', 'A Postgres tool that writes a database into a file.', 'pg_dump -d source_db -f data_dump.sql'),
+        term('pg_isready', 'A Postgres tool that checks if the server accepts connections.', 'pg_isready -h source_postgres'),
+        term('subprocess', 'A Python module that runs other programs.', 'subprocess.run([...])'),
+        term('Retry', 'Trying again after a failure.', '5 tries, 5 seconds apart'),
+        term('depends_on', 'Sets the start order of services in Compose.', 'depends_on: [source_postgres]'),
+        term('dbt', 'A tool that builds tables with SQL SELECT statements. It does the T in ELT.', 'dbt run'),
+        term('Model (dbt)', 'One SQL file that becomes a table or a view.', 'film_ratings.sql'),
+        term('ref()', 'Points to another dbt model and sets the build order.', "{{ ref('films') }}"),
+        term('source()', 'Points to a raw table that dbt did not make.', "{{ source('destination_db', 'films') }}"),
+        term('Materialization', 'How dbt saves a model.', 'table or view'),
+        term('CTE', 'A named query at the start of a SQL statement.', 'WITH a AS (...)'),
+        term('Macro (dbt)', 'A piece of SQL that you can use in many models.', '{% macro classify_ratings(c) %}'),
+        term('Jinja', 'The template language in dbt files.', '{% set title = "Dunkirk" %}'),
+        term('dbt test', 'A check on your data.', 'unique, not_null'),
+      ],
+      quiz: [
+        ask('Which host does the script use to reach the source database?', ['localhost', '127.0.0.1', 'source_postgres', 'docker.com'], 2, 'In a Docker network, containers use the service name.'),
+        ask('Why does the script use pg_isready?', ['To check that the database is ready before the copy', 'To make the dump smaller', 'To create tables', 'To set the password'], 0, 'A started container does not mean that the database is ready.'),
+        ask('Which letter of ELT does dbt do?', ['E', 'L', 'All three', 'T'], 3, 'dbt changes data that is already in the database.'),
+        ask('What does ref() give you?', ['A faster database', 'The correct build order between models', 'A backup', 'A new password'], 1, 'dbt reads the refs and builds the models in the right order.'),
+        ask('You fixed the script, but Docker still shows the old error. Why?', ['Python is broken', 'The port is wrong', 'Docker uses the old image', 'The volume is full'], 2, 'Run docker compose up --build to build the image again.'),
+        ask('When is a macro useful?', ['When you use the same SQL in many models', 'When you have one small query', 'When the database is slow', 'When you need a password'], 0, 'Write it once and call it everywhere.'),
+      ],
+      activities: [
+        todo('Easy', 'Check the copy', 'Your ELT script has finished. 1) Count the rows of films in the source database. 2) Count them in the destination. 3) Compare the numbers. Do it from your terminal, not inside psql.', 'psql -c runs one SQL command.', 'docker compose exec source_postgres psql -U postgres -d source_db -c "SELECT COUNT(*) FROM films;"\ndocker compose exec destination_postgres psql -U postgres -d destination_db -c "SELECT COUNT(*) FROM films;"\n# both numbers must be the same'),
+        todo('Medium', 'A dbt model for categories', 'Build a dbt model category_summary. It shows for each category_name the number of films and the average user_rating, rounded to 1 decimal. 1) Add film_category to sources.yml. 2) Make a model film_category.sql. 3) Make category_summary.sql with ref(). 4) Add a not_null test for category_name.', 'Join film_category with films on film_id.', "-- models/example/film_category.sql\nSELECT * FROM {{ source('destination_db', 'film_category') }}\n\n-- models/example/category_summary.sql\nSELECT\n    c.category_name,\n    COUNT(*) AS film_count,\n    ROUND(AVG(f.user_rating), 1) AS avg_rating\nFROM {{ ref('film_category') }} c\nJOIN {{ ref('films') }} f ON c.film_id = f.film_id\nGROUP BY c.category_name\n\n# schema.yml, under models:\n  - name: category_summary\n    columns:\n      - name: category_name\n        tests:\n          - not_null"),
+        todo('Hard', 'A script that checks itself', 'Real pipelines check their own work. Add a function to elt_script.py that runs after the load: 1) count the rows of films, actors and users in both databases with psql, 2) print each result, 3) stop with an error when a number is different.', 'psql -t -A -c "..." prints only the value. Use capture_output=True and text=True.', 'def count_rows(host, db, table):\n    result = subprocess.run(\n        ["psql", "-h", host, "-U", "postgres", "-d", db,\n         "-t", "-A", "-c", f"SELECT COUNT(*) FROM {table}"],\n        env={"PGPASSWORD": "secret"}, capture_output=True, text=True, check=True,\n    )\n    return int(result.stdout)\n\n\nfor table in ["films", "actors", "users"]:\n    before = count_rows("source_postgres", "source_db", table)\n    after = count_rows("destination_postgres", "destination_db", table)\n    print(table, before, after)\n    if before != after:\n        raise SystemExit(f"{table}: expected {before} rows, found {after}")'),
+      ],
+    },
+    {
+      id: 'pipeline-3',
+      start: sec('2:04:11'),
+      end: sec('3:03:43'),
+      title: 'Cron, Airflow and Airbyte',
+      summary: 'You will run the pipeline on a schedule with cron, control the steps with Airflow, and replace your own copy script with Airbyte.',
+      chapters: [chapter('2:04:11', 'Cron job'), chapter('2:07:54', 'Airflow'), chapter('2:41:14', 'Airbyte'), chapter('3:01:54', 'Outro')],
+      setup: [
+        'Use a fixed Airflow 2 image everywhere, for example apache/airflow:2.10.5. The video uses latest, but latest is now Airflow 3, and there the webserver command and some imports are different.',
+        'Use airflow db migrate. The older command airflow db init from the video is out of date.',
+        'Give Docker enough memory. Airflow and Airbyte together need about 8 GB.',
+        'Airbyte is not installed with run-ab-platform.sh anymore. Install the tool abctl from docs.airbyte.com and run: abctl local install',
+      ],
+      sections: [
+        note('2:04:11', 'Why a schedule?', [
+          'Until now you start the pipeline by hand. A real pipeline runs alone, for example every night.',
+          'Cron is the oldest way to do this on Linux. It starts a command at a fixed time.',
+        ]),
+        note('2:06:00', 'Read a cron time', [
+          'A cron time has five fields: minute, hour, day of month, month, day of week. A star means every.',
+          'So 0 3 * * * means every day at 3:00 in the morning.',
+        ], '# minute hour day month weekday\n0 3 * * *      every day at 03:00\n*/30 * * * *   every 30 minutes\n0 8 * * 1      every Monday at 08:00'),
+        note('2:06:30', 'Cron in the container', [
+          'You install cron, add the job and start it when the container starts.',
+          'Two things to know: cron needs the full path to Python, and the container must stay alive. That is why the start script ends with cron -f.',
+        ], '# Dockerfile\nFROM python:3.8-slim\nRUN apt-get update && apt-get install -y postgresql-client-15 cron\nWORKDIR /app\nCOPY start.sh elt_script.py ./\nRUN echo "0 3 * * * /usr/local/bin/python /app/elt_script.py > /proc/1/fd/1 2>&1" | crontab -\nCMD ["sh", "/app/start.sh"]\n\n# start.sh\npython /app/elt_script.py\ncron -f'),
+        note('2:08:00', 'What cron cannot do', [
+          'Cron only knows the time. It does not know if the step before was successful. It has no page to see what failed.',
+          'An orchestrator like Airflow knows the order of the steps, stops when one fails, can try again and shows everything in a web page. Dagster and Prefect are similar tools.',
+        ]),
+        note('2:09:10', 'DAG and tasks', [
+          'DAG means directed acyclic graph. It is a list of tasks with arrows between them, and the arrows never go in a circle.',
+          'You write a DAG as a Python file in the folder dags.',
+        ], 'run_elt_script  ->  dbt_run'),
+        note('2:10:20', 'The Airflow containers', [
+          'Airflow needs its own Postgres database for its logs and settings.',
+          'init-airflow creates the tables and the admin user. The webserver shows the web page on port 8080. The scheduler starts the tasks.',
+          'Start init-airflow first and wait until it has finished. Then start the rest.',
+        ], 'init-airflow:\n  image: apache/airflow:2.10.5\n  depends_on: [postgres]\n  networks: [elt_network]\n  environment:\n    - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@postgres/airflow\n  command: >\n    bash -c "airflow db migrate &&\n    airflow users create --username airflow --password password\n    --firstname John --lastname Doe --role Admin --email admin@example.com"'),
+        note('2:17:00', 'Keys and the Docker socket', [
+          'The Fernet key encrypts passwords in Airflow. Make your own key and do not put it on GitHub.',
+          'Airflow must start a dbt container, so it gets access to the Docker socket. This gives it full control over Docker. That is fine on your laptop, but not on a shared server.',
+        ], 'python -m pip install cryptography\npython -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"'),
+        note('2:20:00', 'Write the DAG', [
+          'An operator says what kind of task it is. PythonOperator runs a Python function. DockerOperator runs a container.',
+          'catchup=False means: do not run for all the days in the past.',
+          't1 >> t2 means: run t2 only after t1 was successful.',
+        ], 'from datetime import datetime\nimport subprocess\n\nfrom airflow import DAG\nfrom airflow.operators.python import PythonOperator\nfrom airflow.providers.docker.operators.docker import DockerOperator\nfrom docker.types import Mount\n\n\ndef run_elt_script():\n    subprocess.run(["python", "/opt/airflow/elt_script/elt_script.py"], check=True)\n\n\nwith DAG("elt_and_dbt", start_date=datetime(2026, 1, 1),\n         schedule="@daily", catchup=False):\n    t1 = PythonOperator(task_id="run_elt_script", python_callable=run_elt_script)\n    t2 = DockerOperator(\n        task_id="dbt_run",\n        image="ghcr.io/dbt-labs/dbt-postgres:1.4.7",\n        command=["run", "--profiles-dir", "/root", "--project-dir", "/dbt"],\n        auto_remove="success",\n        docker_url="unix://var/run/docker.sock",\n        network_mode="bridge",\n        mounts=[\n            Mount(source="C:/path/to/elt/custom_postgres", target="/dbt", type="bind"),\n            Mount(source="C:/Users/you/.dbt", target="/root", type="bind"),\n        ],\n    )\n    t1 >> t2'),
+        note('2:33:00', 'Run and debug a DAG', [
+          'Open localhost:8080, log in and start the DAG with the play button. Green is good and red is failed. Click a red task and open its log.',
+          'Common errors in the video: a wrong import name, a wrong folder path, and an example model that was still in the dbt folder.',
+        ], 'docker compose up init-airflow\ndocker compose up -d'),
+        note('2:41:14', 'Why Airbyte?', [
+          'Your script copies only Postgres to Postgres. Real companies also need data from Salesforce, ads, shops and many more. To write a script for each one takes too long.',
+          'Airbyte is an open source tool with many ready connectors. You fill in a form and it moves the data. Fivetran is a similar paid tool.',
+        ]),
+        note('2:47:00', 'Airflow starts Airbyte', [
+          'The operator AirbyteTriggerSyncOperator replaces the Python script in the DAG. It needs the ID of the connection. You find the ID in the address of the connection page.',
+          'In Airflow you also create a connection named airbyte, so Airflow knows where Airbyte is. The login fields changed since the video. Look at the page of the Airbyte provider for your version.',
+        ], 'from airflow.providers.airbyte.operators.airbyte import AirbyteTriggerSyncOperator\n\nt1 = AirbyteTriggerSyncOperator(\n    task_id="airbyte_postgres_postgres",\n    airbyte_conn_id="airbyte",\n    connection_id="id-from-the-airbyte-page",\n    asynchronous=False,\n    timeout=3600,\n    wait_seconds=3,\n)'),
+        note('2:52:00', 'Source, destination, connection', [
+          'You create a source, a destination and a connection between them. For Docker databases the host is again host.docker.internal.',
+          'Full refresh copies everything each time. Incremental copies only new and changed rows. Full refresh is simple, but slow for big tables.',
+          'Set the schedule to manual, because Airflow will start the sync.',
+        ]),
+        note('3:01:54', 'The full picture', [
+          'Airbyte does extract and load. dbt does transform. Airflow starts them in the correct order. Docker runs all of it.',
+          'You can change one tool and keep the others. The idea stays the same.',
+        ], 'Airbyte (E, L)  ->  dbt (T)\n        controlled by Airflow'),
+      ],
+      terms: [
+        term('Cron', 'A Linux tool that starts commands at fixed times.', '0 3 * * *'),
+        term('Orchestration', 'Running many steps in the correct order and watching them.', 'Airflow'),
+        term('Apache Airflow', 'An open source orchestrator. You write the steps in Python.', 'localhost:8080'),
+        term('DAG', 'A set of tasks with an order and no circles.', 't1 >> t2'),
+        term('Task', 'One step in a DAG.', 'dbt_run'),
+        term('Operator', 'A template for a kind of task.', 'PythonOperator'),
+        term('Scheduler', 'The part of Airflow that starts tasks at the right time.', 'airflow scheduler'),
+        term('Catchup', 'Airflow runs for days in the past that were missed.', 'catchup=False'),
+        term('Fernet key', 'A key that encrypts passwords in Airflow.', 'Fernet.generate_key()'),
+        term('Airbyte', 'An open source tool that moves data with ready connectors.', 'Postgres to Postgres'),
+        term('Connector', 'A ready program that reads from or writes to one system.', 'Salesforce source'),
+        term('Full refresh', 'Copy all data in every run.', 'Overwrite the table'),
+        term('Incremental sync', 'Copy only new and changed rows.', 'Rows since yesterday'),
+        term('Sync', 'One run of a connection.', '63 records loaded'),
+      ],
+      quiz: [
+        ask('What does 0 3 * * * mean?', ['Every 3 minutes', 'Every day at 03:00', 'On day 3 of each month', 'Three times a day'], 1, 'Minute 0, hour 3, every day.'),
+        ask('What can Airflow do that cron cannot?', ['Start a command', 'Run at night', 'Start a step only when the step before was successful', 'Run on Linux'], 2, 'Cron only knows the time. Airflow knows the order and the result.'),
+        ask('What does t1 >> t2 mean?', ['t1 is bigger', 'Run both at once', 'Run t2 first', 'Run t2 after t1'], 3, 'The arrow shows the order.'),
+        ask('Which part of Airflow starts the tasks?', ['The scheduler', 'The web page', 'Postgres', 'dbt'], 0, 'The webserver only shows them. The scheduler starts them.'),
+        ask('Which steps does Airbyte do in this project?', ['Transform', 'Extract and load', 'Only the schedule', 'Only tests'], 1, 'Airbyte moves the data. dbt transforms it.'),
+        ask('Why should you use a fixed version like apache/airflow:2.10.5?', ['It is smaller', 'It is free', 'The course code keeps working when a new version comes', 'Docker needs it'], 2, 'latest can change and break your project.'),
+      ],
+      activities: [
+        todo('Easy', 'Write cron times', 'Write the cron time for: 1) every hour, 2) every day at 18:30, 3) every Sunday at midnight, 4) the first day of each month at 06:00. Check your answers on crontab.guru.', 'The order is minute, hour, day, month, weekday. Sunday is 0.', '1) 0 * * * *\n2) 30 18 * * *\n3) 0 0 * * 0\n4) 0 6 1 * *'),
+        todo('Medium', 'A DAG with three tasks', 'Write a DAG called morning_report. It runs every day at 07:00. Three Python tasks print "extract", "transform" and "load", in this order. If a task fails, Airflow must try it again 2 times.', 'Put retries in default_args. Join the tasks with >>.', 'from datetime import datetime, timedelta\nfrom airflow import DAG\nfrom airflow.operators.python import PythonOperator\n\nwith DAG(\n    "morning_report",\n    start_date=datetime(2026, 1, 1),\n    schedule="0 7 * * *",\n    catchup=False,\n    default_args={"retries": 2, "retry_delay": timedelta(minutes=5)},\n):\n    extract = PythonOperator(task_id="extract", python_callable=lambda: print("extract"))\n    transform = PythonOperator(task_id="transform", python_callable=lambda: print("transform"))\n    load = PythonOperator(task_id="load", python_callable=lambda: print("load"))\n\n    extract >> transform >> load'),
+        todo('Hard', 'Test the data before the report', 'Bad data must stop the pipeline. Change the DAG elt_and_dbt: 1) add a third task dbt_test that runs "dbt test" in a container, 2) run it after dbt_run, 3) add a last task "publish" that prints "data is ready", 4) publish must not run when a test fails. Do not write the same Docker settings two times.', 'Make a small function that returns a DockerOperator. In Airflow a task runs only when all tasks before it were successful.', 'def dbt_task(name, dbt_command):\n    return DockerOperator(\n        task_id=name,\n        image="ghcr.io/dbt-labs/dbt-postgres:1.4.7",\n        command=[dbt_command, "--profiles-dir", "/root", "--project-dir", "/dbt"],\n        auto_remove="success",\n        docker_url="unix://var/run/docker.sock",\n        network_mode="bridge",\n        mounts=[\n            Mount(source="C:/path/to/elt/custom_postgres", target="/dbt", type="bind"),\n            Mount(source="C:/Users/you/.dbt", target="/root", type="bind"),\n        ],\n    )\n\n# inside the DAG, after t1:\ndbt_run = dbt_task("dbt_run", "run")\ndbt_test = dbt_task("dbt_test", "test")\npublish = PythonOperator(task_id="publish", python_callable=lambda: print("data is ready"))\n\nt1 >> dbt_run >> dbt_test >> publish'),
+      ],
+    },
+  ],
+}

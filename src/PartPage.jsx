@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import Player from './Player'
 import { Code, Level } from './ui'
-import { useProgress, update, setDone, setAnswer, resetQuiz, toggle, fmt } from './store'
+import { partNo } from './data/courses'
+import { useProgress, setLast, setDone, setAnswer, resetQuiz, toggle, fmt } from './store'
 
 const TABS = [['setup', 'Setup'], ['notes', 'Lecture notes'], ['terms', 'Dictionary'], ['quiz', 'Quiz'], ['activities', 'Activities']]
 
@@ -10,8 +11,9 @@ export default function PartPage({ course, part, t }) {
   const [tab, setTab] = useState('notes')
   const [seek, setSeek] = useState(null)
   const total = course.parts.length
-  const prev = course.parts.find((p) => p.id === part.id - 1)
-  const next = course.parts.find((p) => p.id === part.id + 1)
+  const no = partNo(course, part)
+  const prev = course.parts[no - 2]
+  const next = course.parts[no]
 
   // where to start: a link with a time, else where you stopped, else the start of the part
   const startAt = useMemo(() => {
@@ -19,7 +21,7 @@ export default function PartPage({ course, part, t }) {
     return s >= part.start && s < part.end - 10 ? Math.floor(s) : part.start
   }, [part.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { update(() => ({ last: part.id })) }, [part.id])
+  useEffect(() => { setLast(part.id) }, [part.id])
   useEffect(() => { if (t != null) setSeek({ t }) }, [t])
 
   const jump = (sec) => {
@@ -34,7 +36,8 @@ export default function PartPage({ course, part, t }) {
     <div className="part-layout">
       <div className="part-main">
         <div className="part-head">
-          <span className="eyebrow">Part {part.id} of {total} · {Math.round((part.end - part.start) / 60)} min · video {fmt(part.start)}–{fmt(part.end)}</span>
+          {course.slug && <p className="small"><a href={total > 1 ? `#/etl/${course.slug}` : '#/etl'}>← {total > 1 ? course.video.title : 'ETL videos'}</a></p>}
+          <span className="eyebrow">Part {no} of {total} · {Math.round((part.end - part.start) / 60)} min · video {fmt(part.start)}–{fmt(part.end)}</span>
           <h1>{part.title}</h1>
           <p className="lead">{part.summary}</p>
         </div>
@@ -42,11 +45,11 @@ export default function PartPage({ course, part, t }) {
         <Player videoId={course.video.id} part={part} startAt={startAt} seek={seek} />
 
         <div className="part-actions">
-          {prev ? <a className="btn ghost" href={`#/part/${prev.id}`}>← Part {prev.id}</a> : <span />}
+          {prev ? <a className="btn ghost" href={`#/part/${prev.id}`}>← Part {no - 1}</a> : <span />}
           <button className={`btn ${done ? 'done' : ''}`} onClick={() => setDone(part.id, !done)}>
             {done ? '✓ Finished' : 'Mark as finished'}
           </button>
-          {next ? <a className="btn ghost" href={`#/part/${next.id}`}>Part {next.id} →</a> : <span />}
+          {next ? <a className="btn ghost" href={`#/part/${next.id}`}>Part {no + 1} →</a> : <span />}
         </div>
 
         <div className="tabs" role="tablist">

@@ -95,6 +95,7 @@ blockquote { margin: .4rem 0; padding: .7rem 1rem; border-left: 4px solid var(--
 .part-card p { margin: 0; }
 .part-card-top { display: flex; align-items: center; gap: .6rem; }
 .num { width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 700; }
+.card-progress { margin-top: auto; padding-top: .4rem; }
 .tick { margin-left: auto; color: var(--ok); font-weight: 700; }
 
 /* part page */
